@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Print Queue — Skip the Print Shop Line{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- Hero Section -->
+  <section class="pq-hero mb-4 shadow-sm">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-3 py-2 mb-3">
+          <i class="bi bi-lightning-charge-fill me-1 text-warning"></i> Zero Physical Queue • Instant Digital Token
+        </span>
+        <h1 class="display-5 fw-bold mb-3">Print Documents Ahead. Collect When Ready.</h1>
+        <p class="lead text-white-50 mb-4">
+          Upload your PDFs from anywhere on campus, configure paper &amp; color preferences, pay via UPI,
+          track your live queue position, and collect printouts in seconds using your QR pass.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if user and user.role == "student" %}
+          <a href="/student" class="btn btn-light btn-lg fw-semibold px-4 text-primary">
+            <i class="bi bi-cloud-arrow-up-fill me-2"></i>Upload &amp; Place Print Order
+          </a>
+          {% elif user and user.role == "shopkeeper" %}
+          <a href="/shopkeeper" class="btn btn-light btn-lg fw-semibold px-4 text-primary">
+            <i class="bi bi-speedometer2 me-2"></i>Open Shopkeeper Dashboard
+          </a>
+          {% else %}
+          <a href="/register" class="btn btn-light btn-lg fw-semibold px-4 text-primary">
+            <i class="bi bi-person-plus-fill me-2"></i>Get Started Free
+          </a>
+          <a href="/login" class="btn btn-outline-light btn-lg px-4">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+          </a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="bg-white text-dark rounded-4 p-4 shadow">
+          <h5 class="fw-bold mb-2"><i class="bi bi-qr-code-scan text-primary me-2"></i>Live Token Tracker</h5>
+          <p class="small text-muted mb-3">Already have a token number (e.g. <code>CPX-001</code> or <code>CPX-002</code>)? Check live queue position:</p>
+          <form action="/track" method="get" class="input-group mb-3">
+            <input type="text" name="token" class="form-control" placeholder="Enter Token (e.g. CPX-002)" required />
+            <button class="btn btn-primary fw-semibold" type="submit">Track</button>
+          </form>
+          <div class="border-top pt-3 small">
+            <div class="fw-semibold text-secondary mb-1">Quick Demo Accounts:</div>
+            <div class="d-flex flex-wrap gap-2">
+              <span class="badge bg-light text-dark border">Student: student@campus.edu / student123</span>
+              <span class="badge bg-light text-dark border">Shop: shop1@printqueue.edu / shop123</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works -->
+  <section class="row g-3 mb-5">
+    <div class="col-md-3 col-sm-6">
+      <div class="pq-card p-3 h-100">
+        <div class="text-primary fs-3 mb-2"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+        <h6 class="fw-bold mb-1">1. Upload PDF</h6>
+        <p class="small text-muted mb-0">Auto-detects page count and lets you choose B&amp;W/color, sides, paper size &amp; copies.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="pq-card p-3 h-100">
+        <div class="text-primary fs-3 mb-2"><i class="bi bi-ticket-perforated-fill"></i></div>
+        <h6 class="fw-bold mb-1">2. Get Digital Token</h6>
+        <p class="small text-muted mb-0">Each shop maintains its own live queue with accurate completion time estimates.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="pq-card p-3 h-100">
+        <div class="text-primary fs-3 mb-2"><i class="bi bi-upi"></i><i class="bi bi-phone-fill"></i></div>
+        <h6 class="fw-bold mb-1">3. Pay via UPI</h6>
+        <p class="small text-muted mb-0">Scan the shop's UPI QR or submit your UTR reference cleanly before pickup.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="pq-card p-3 h-100">
+        <div class="text-primary fs-3 mb-2"><i class="bi bi-qr-code"></i></div>
+        <h6 class="fw-bold mb-1">4. QR Verification</h6>
+        <p class="small text-muted mb-0">Get notified when ready and collect your printouts via instant QR code scan.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Shops Directory -->
+  <section class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h3 class="fw-bold mb-0">Available Printing Shops</h3>
+        <p class="text-muted small mb-0">Live queue counts, estimated wait time, and per-page rates</p>
+      </div>
+      <div class="d-flex gap-2">
+        <input type="text" id="homeShopSearch" class="form-control form-control-sm" placeholder="Search shops or campus area..." style="min-width: 240px;" />
+      </div>
+    </div>
+    <div id="homeShopsGrid" class="row g-3">
+      <div class="col-12 text-center py-5 text-muted">Loading printing shops...</div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadHomeShops(search = "") {
+    const grid = document.getElementById("homeShopsGrid");
+    try {
+      const qs = search ? `?search=${encodeURIComponent(search)}` : "";
+      const shops = await apiFetch(`/api/shops${qs}`);
+      if (!shops.length) {
+        grid.innerHTML = `<div class="col-12"><div class="pq-card p-4 text-center text-muted">No printing shops match your search.</div></div>`;
+        return;
+      }
+      grid.innerHTML = shops.map(shop => {
+        const p = shop.pricing || {};
+        return `
+          <div class="col-lg-6">
+            <div class="pq-card p-4 h-100 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <div>
+                    <span class="badge bg-primary-subtle text-primary me-1">${escapeHtml(shop.code)}</span>
+                    <span class="badge ${shop.is_open ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
+                      ${shop.is_open ? 'Open Now' : 'Closed'}
+                    </span>
+                    ${shop.supports_color ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Color + B&amp;W</span>' : '<span class="badge bg-secondary-subtle text-secondary ms-1">B&amp;W Only</span>'}
+                  </div>
+                  <div class="text-end">
+                    <div class="small text-muted">Queue: <strong>${shop.active_queue_count}</strong> jobs</div>
+                    <div class="small text-primary fw-semibold">Est. Wait: ${shop.estimated_wait_minutes} min</div>
+                  </div>
+                </div>
+                <h5 class="fw-bold mb-1">${escapeHtml(shop.name)}</h5>
+                <p class="small text-muted mb-2"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(shop.address)} (${escapeHtml(shop.campus_area)})</p>
+                <p class="small text-secondary mb-3">${escapeHtml(shop.description || '')}</p>
+              </div>
+              <div class="border-top pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small">
+                  <span class="me-3">B&amp;W: <strong>₹${Number(p.bw_single_price || 2).toFixed(2)}</strong>/p</span>
+                  <span>Color: <strong>₹${Number(p.color_single_price || 10).toFixed(2)}</strong>/p</span>
+                </div>
+                <a href="{{ '/student' if user and user.role == 'student' else '/login' }}" class="btn btn-sm btn-primary px-3">
+                  Select &amp; Print <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    } catch (err) {
+      grid.innerHTML = `<div class="col-12"><div class="alert alert-danger">${escapeHtml(err.message)}</div></div>`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadHomeShops();
+    const input = document.getElementById("homeShopSearch");
+    let timer = null;
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => loadHomeShops(input.value.trim()), 250);
+    });
+  });
+</script>
+{% endblock %}

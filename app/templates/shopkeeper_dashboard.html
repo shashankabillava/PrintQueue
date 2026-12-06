@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% block title %}Shopkeeper Dashboard — Print Queue{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- Header Bar -->
+  <div class="pq-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-primary" id="skShopCode">SHOP</span>
+          <span class="badge" id="skShopStatusBadge">Loading...</span>
+          <span class="small text-muted">UPI: <code id="skShopUpi">—</code></span>
+        </div>
+        <h3 class="fw-bold mb-0" id="skShopName">Shopkeeper Dashboard</h3>
+        <p class="small text-muted mb-0" id="skShopAddress"></p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary" id="toggleOpenBtn">
+          <i class="bi bi-power me-1"></i>Toggle Open/Closed
+        </button>
+        <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#verifyQrModal">
+          <i class="bi bi-qr-code-scan me-1"></i>Verify QR &amp; Collect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">Pending</div>
+        <div class="stat-value text-warning" id="statPending">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">In Queue</div>
+        <div class="stat-value text-primary" id="statQueue">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">Ready Pickup</div>
+        <div class="stat-value text-success" id="statReady">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">Collected</div>
+        <div class="stat-value text-dark" id="statCollected">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">Paid Revenue</div>
+        <div class="stat-value text-success" id="statRevenue">₹0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-card">
+        <div class="small text-muted">UPI To Verify</div>
+        <div class="stat-value text-info" id="statUpiVerify">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard Navigation Tabs -->
+  <ul class="nav nav-tabs mb-4" id="skTabs" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#skTabQueue" type="button">
+        <i class="bi bi-list-ol me-1"></i>Queue &amp; Incoming
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#skTabReady" type="button">
+        <i class="bi bi-box-seam me-1"></i>Ready for Pickup
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#skTabAllOrders" type="button">
+        <i class="bi bi-table me-1"></i>All Orders
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#skTabPayments" type="button">
+        <i class="bi bi-credit-card me-1"></i>Payments
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#skTabSettings" type="button">
+        <i class="bi bi-sliders me-1"></i>Pricing &amp; Shop Settings
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- TAB 1: INCOMING & ACTIVE QUEUE -->
+    <div class="tab-pane fade show active" id="skTabQueue">
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="pq-card p-3 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-inbox-fill text-warning me-2"></i>Incoming Requests (Pending)</h5>
+            <div id="skPendingList" class="d-flex flex-column gap-3">
+              <div class="text-muted small">Loading...</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="pq-card p-3 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-printer-fill text-primary me-2"></i>Active Printing Queue (Accepted &amp; Processing)</h5>
+            <div id="skActiveQueueList" class="d-flex flex-column gap-3">
+              <div class="text-muted small">Loading...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: READY FOR PICKUP -->
+    <div class="tab-pane fade" id="skTabReady">
+      <div class="pq-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0">Orders Ready at Counter</h5>
+          <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#verifyQrModal">
+            <i class="bi bi-qr-code-scan me-1"></i>Open QR Scanner / Verifier
+          </button>
+        </div>
+        <div id="skReadyList" class="row g-3"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ALL ORDERS -->
+    <div class="tab-pane fade" id="skTabAllOrders">
+      <div class="pq-card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h5 class="fw-bold mb-0">Order History &amp; Search</h5>
+          <div class="d-flex gap-2">
+            <select id="skOrderStatusFilter" class="form-select form-select-sm" style="width: 170px;">
+              <option value="">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Accepted">Accepted</option>
+              <option value="Processing">Processing</option>
+              <option value="Ready for Pickup">Ready for Pickup</option>
+              <option value="Collected">Collected</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <input type="text" id="skOrderSearch" class="form-control form-control-sm" placeholder="Search token or PDF..." style="width: 200px;" />
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Token</th>
+                <th>Student</th>
+                <th>Document</th>
+                <th>Print Config</th>
+                <th>Amount</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Placed</th>
+                <th>PDF</th>
+              </tr>
+            </thead>
+            <tbody id="skAllOrdersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: PAYMENTS -->
+    <div class="tab-pane fade" id="skTabPayments">
+      <div class="pq-card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h5 class="fw-bold mb-0">UPI &amp; Payment Records</h5>
+          <div class="small">
+            Total Paid: <strong class="text-success" id="paySummaryPaid">₹0.00</strong> •
+            Pending Verification: <strong class="text-info" id="paySummaryPending">0</strong> •
+            Unpaid: <strong class="text-warning" id="paySummaryUnpaid">0</strong>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Token</th>
+                <th>Student</th>
+                <th>Amount</th>
+                <th>UPI Ref / UTR</th>
+                <th>Payment Status</th>
+                <th>Order Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="skPaymentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: PRICING & SHOP SETTINGS -->
+    <div class="tab-pane fade" id="skTabSettings">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="pq-card p-4">
+            <h5 class="fw-bold mb-3">Printing Rates &amp; Multipliers (₹)</h5>
+            <form id="pricingForm" class="row g-3">
+              <div class="col-6">
+                <label class="form-label small fw-medium">B&amp;W Single-Sided (₹/page)</label>
+                <input type="number" step="0.05" min="0.1" id="prBwSingle" class="form-control" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-medium">B&amp;W Double-Sided (₹/page)</label>
+                <input type="number" step="0.05" min="0.1" id="prBwDouble" class="form-control" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-medium">Color Single-Sided (₹/page)</label>
+                <input type="number" step="0.05" min="0.5" id="prColorSingle" class="form-control" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-medium">Color Double-Sided (₹/page)</label>
+                <input type="number" step="0.05" min="0.5" id="prColorDouble" class="form-control" required />
+              </div>
+              <div class="col-3">
+                <label class="form-label small fw-medium">A4 Mult</label>
+                <input type="number" step="0.05" min="0.5" id="prA4" class="form-control" required />
+              </div>
+              <div class="col-3">
+                <label class="form-label small fw-medium">A3 Mult</label>
+                <input type="number" step="0.05" min="0.5" id="prA3" class="form-control" required />
+              </div>
+              <div class="col-3">
+                <label class="form-label small fw-medium">Letter Mult</label>
+                <input type="number" step="0.05" min="0.5" id="prLetter" class="form-control" required />
+              </div>
+              <div class="col-3">
+                <label class="form-label small fw-medium">Legal Mult</label>
+                <input type="number" step="0.05" min="0.5" id="prLegal" class="form-control" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-medium">Spiral Binding Fee (₹/copy)</label>
+                <input type="number" step="1" min="0" id="prBinding" class="form-control" required />
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary fw-semibold">Save Pricing</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="pq-card p-4">
+            <h5 class="fw-bold mb-3">Shop Profile &amp; Printer Settings</h5>
+            <form id="shopProfileForm" class="row g-3">
+              <div class="col-md-8">
+                <label class="form-label small fw-medium">Shop Name</label>
+                <input type="text" id="spName" class="form-control" required />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-medium">Speed (Pages/Min)</label>
+                <input type="number" id="spPpm" min="1" max="200" class="form-control" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-medium">Address</label>
+                <input type="text" id="spAddress" class="form-control" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">Campus / Area</label>
+                <input type="text" id="spCampus" class="form-control" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">Operating Hours</label>
+                <input type="text" id="spHours" class="form-control" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">UPI ID</label>
+                <input type="text" id="spUpi" class="form-control" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">Contact Phone</label>
+                <input type="text" id="spPhone" class="form-control" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-medium">Description</label>
+                <textarea id="spDesc" class="form-control" rows="2"></textarea>
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="spColorSupport" />
+                  <label class="form-check-label small fw-medium" for="spColorSupport">Supports Color Printing</label>
+                </div>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-dark fw-semibold">Update Shop Details</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR Collection Verification Modal -->
+<div class="modal fade" id="verifyQrModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-qr-code-scan text-success me-2"></i>Verify QR &amp; Hand Over Printout</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3 text-center">
+          <button type="button" id="startCameraScanBtn" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-camera-video me-1"></i>Scan QR with Camera
+          </button>
+          <div id="qrReaderRegion" class="mt-2 d-none" style="width: 100%;"></div>
+        </div>
+
+        <form id="verifyCollectionForm">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Scanned QR Payload (PQPICKUP|...)</label>
+            <input type="text" id="verifyQrPayloadInput" class="form-control font-monospace" placeholder="Paste or scan QR string..." />
+          </div>
+          <div class="text-center small text-muted my-2">— OR verify with Backup Code —</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-medium">Token (Optional)</label>
+              <input type="text" id="verifyTokenInput" class="form-control text-uppercase" placeholder="e.g. CPX-001" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">6-Char Pickup Code</label>
+              <input type="text" id="verifyCodeInput" class="form-control text-uppercase font-monospace" placeholder="e.g. A7K9P2" />
+            </div>
+          </div>
+          <div id="verifyErrorBox" class="alert alert-danger small d-none"></div>
+          <button type="submit" class="btn btn-success w-100 fw-semibold">
+            <i class="bi bi-check2-all me-1"></i>Verify &amp; Mark Collected
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PDF Preview Modal -->
+<div class="modal fade" id="pdfPreviewModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="pdfPreviewTitle">Document Preview</h5>
+        <div class="d-flex gap-2 ms-auto me-2">
+          <a id="pdfDownloadLink" href="#" class="btn btn-sm btn-primary"><i class="bi bi-download me-1"></i>Download PDF</a>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0" style="height: 75vh;">
+        <iframe id="pdfPreviewFrame" src="" style="width:100%; height:100%; border:none;"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reject Order Modal -->
+<div class="modal fade" id="rejectOrderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold text-danger">Reject Print Order</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="rejectOrderForm">
+        <div class="modal-body">
+          <input type="hidden" id="rejectOrderId" />
+          <label class="form-label small fw-medium">Reason for rejection (shown to student)</label>
+          <input type="text" id="rejectReasonInput" class="form-control" value="Unable to print this document right now." required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Confirm Reject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/js/shopkeeper.js"></script>
+{% endblock %}

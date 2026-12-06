@@ -1,0 +1,18 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+sqlalchemy>=2.0.35,<2.1.0
+pymysql>=1.1.1
+cryptography>=43.0.0
+pydantic-settings>=2.6.0
+pydantic[email]>=2.9.0
+python-multipart>=0.0.17
+jinja2>=3.1.4
+bcrypt>=4.2.0
+PyJWT>=2.9.0
+pypdf>=5.1.0
+qrcode[pil]>=8.0
+pillow>=11.0.0
+pytest>=8.3.0
+httpx>=0.27.2
+# Production optional:
+# firebase-admin>=6.6.0

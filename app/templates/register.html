@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Register — Print Queue{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="pq-card p-4 p-md-5">
+        <div class="text-center mb-4">
+          <h3 class="fw-bold mb-1">Create Your Print Queue Account</h3>
+          <p class="text-muted small mb-0">Join as a student to print hassle-free, or register your printing shop</p>
+        </div>
+
+        <div id="registerError" class="alert alert-danger d-none small"></div>
+
+        <form id="registerForm">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Account Type</label>
+            <div class="row g-2">
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="role" id="roleStudent" value="student" checked />
+                <label class="btn btn-outline-primary w-100 py-2" for="roleStudent">
+                  <i class="bi bi-mortarboard-fill me-1"></i> Student / Customer
+                </label>
+              </div>
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="role" id="roleShopkeeper" value="shopkeeper" />
+                <label class="btn btn-outline-primary w-100 py-2" for="roleShopkeeper">
+                  <i class="bi bi-shop me-1"></i> Printing Shop Owner
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Full Name</label>
+              <input type="text" id="regName" class="form-control" placeholder="e.g. Priya Nair" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Phone Number</label>
+              <input type="text" id="regPhone" class="form-control" placeholder="e.g. 9876543210" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Email Address</label>
+              <input type="email" id="regEmail" class="form-control" placeholder="you@campus.edu" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Password</label>
+              <input type="password" id="regPassword" class="form-control" minlength="6" placeholder="Min 6 characters" required />
+            </div>
+          </div>
+
+          <!-- Shopkeeper Fields -->
+          <div id="shopFields" class="border rounded-3 p-3 mt-3 bg-light d-none">
+            <h6 class="fw-bold text-primary mb-3"><i class="bi bi-shop-window me-1"></i>Printing Shop Details</h6>
+            <div class="row g-3">
+              <div class="col-md-8">
+                <label class="form-label small fw-medium">Shop Name</label>
+                <input type="text" id="regShopName" class="form-control form-control-sm" placeholder="e.g. TechBlock Xerox Center" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-medium">Token Prefix</label>
+                <input type="text" id="regShopCode" class="form-control form-control-sm text-uppercase" maxlength="6" placeholder="e.g. TBX" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">Shop Address</label>
+                <input type="text" id="regShopAddress" class="form-control form-control-sm" placeholder="Building / Room / Street" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-medium">Campus / Area</label>
+                <input type="text" id="regCampusArea" class="form-control form-control-sm" value="Main Campus" />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-medium">Shop UPI ID (for receiving payments)</label>
+                <input type="text" id="regUpiId" class="form-control form-control-sm" placeholder="e.g. myprintshop@okaxis" />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="registerBtn" class="btn btn-primary w-100 py-2 fw-semibold mt-4">
+            Create Account
+          </button>
+        </form>
+
+        <div class="text-center mt-4 small">
+          Already registered? <a href="/login" class="fw-semibold text-decoration-none">Sign In</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function syncRoleFields() {
+    const isShop = document.getElementById("roleShopkeeper").checked;
+    const box = document.getElementById("shopFields");
+    box.classList.toggle("d-none", !isShop);
+    document.getElementById("regShopName").required = isShop;
+    document.getElementById("regShopAddress").required = isShop;
+    document.getElementById("regUpiId").required = isShop;
+  }
+
+  document.querySelectorAll('input[name="role"]').forEach((el) => {
+    el.addEventListener("change", syncRoleFields);
+  });
+
+  document.getElementById("registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("registerError");
+    const btn = document.getElementById("registerBtn");
+    errBox.classList.add("d-none");
+    btn.disabled = true;
+    btn.textContent = "Creating account...";
+
+    const role = document.querySelector('input[name="role"]:checked').value;
+    const payload = {
+      full_name: document.getElementById("regName").value.trim(),
+      phone: document.getElementById("regPhone").value.trim(),
+      email: document.getElementById("regEmail").value.trim(),
+      password: document.getElementById("regPassword").value,
+      role,
+    };
+
+    if (role === "shopkeeper") {
+      payload.shop_name = document.getElementById("regShopName").value.trim();
+      payload.shop_code = document.getElementById("regShopCode").value.trim() || null;
+      payload.shop_address = document.getElementById("regShopAddress").value.trim();
+      payload.campus_area = document.getElementById("regCampusArea").value.trim() || "Main Campus";
+      payload.upi_id = document.getElementById("regUpiId").value.trim();
+    }
+
+    try {
+      const data = await apiFetch("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      localStorage.setItem("pq_token", data.access_token);
+      window.location.href = data.user.role === "shopkeeper" ? "/shopkeeper" : "/student";
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
+      btn.disabled = false;
+      btn.textContent = "Create Account";
+    }
+  });
+</script>
+{% endblock %}

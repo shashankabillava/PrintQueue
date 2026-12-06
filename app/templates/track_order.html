@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Track Order — Print Queue{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="pq-card p-4 mb-4">
+        <h4 class="fw-bold mb-1"><i class="bi bi-broadcast text-primary me-2"></i>Live Print Token Tracker</h4>
+        <p class="small text-muted mb-3">Enter your digital token (e.g. <code>CPX-001</code>) or order code to see real-time queue status.</p>
+        <form id="trackForm" class="input-group">
+          <input type="text" id="trackInput" class="form-control form-control-lg text-uppercase" value="{{ initial_token }}" placeholder="Enter Token Number or Order Code" required />
+          <button type="submit" class="btn btn-primary px-4 fw-semibold">Check Status</button>
+        </form>
+      </div>
+
+      <div id="trackResult"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const STEPS = ["Pending", "Accepted", "Processing", "Ready for Pickup", "Collected"];
+
+  function renderStepper(currentStatus) {
+    if (currentStatus === "Rejected" || currentStatus === "Cancelled") {
+      return `<div class="alert alert-danger mt-3 mb-0">This order was <strong>${escapeHtml(currentStatus)}</strong>.</div>`;
+    }
+    const idx = STEPS.indexOf(currentStatus);
+    return `
+      <div class="order-stepper">
+        ${STEPS.map((st, i) => {
+          const cls = i < idx ? "done" : i === idx ? "active" : "";
+          const icon = i < idx ? '<i class="bi bi-check"></i>' : (i + 1);
+          return `
+            <div class="step-item ${cls}">
+              <span class="step-dot">${icon}</span>
+              <span class="step-label">${escapeHtml(st)}</span>
+            </div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  async function lookupToken(token) {
+    if (!token) return;
+    const container = document.getElementById("trackResult");
+    try {
+      const data = await apiFetch(`/api/orders/track/${encodeURIComponent(token.trim())}`);
+      container.innerHTML = `
+        <div class="pq-card p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <span class="token-pill me-2">${escapeHtml(data.token_number)}</span>
+              ${statusBadge(data.status)}
+              ${paymentBadge(data.payment_status)}
+            </div>
+            <div class="small text-muted">Order: <code>${escapeHtml(data.order_code)}</code></div>
+          </div>
+
+          <h5 class="fw-bold mb-1">${escapeHtml(data.shop_name)}</h5>
+          <p class="small text-muted mb-3"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(data.shop_address)}</p>
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-4">
+              <div class="p-3 bg-light rounded-3">
+                <div class="small text-muted">Queue Position</div>
+                <div class="fs-5 fw-bold">${data.queue_position ? "#" + data.queue_position : "—"}</div>
+              </div>
+            </div>
+            <div class="col-sm-4">
+              <div class="p-3 bg-light rounded-3">
+                <div class="small text-muted">Est. Completion</div>
+                <div class="fs-5 fw-bold">${data.status === "Ready for Pickup" || data.status === "Collected" ? "Ready" : data.estimated_minutes + " min"}</div>
+              </div>
+            </div>
+            <div class="col-sm-4">
+              <div class="p-3 bg-light rounded-3">
+                <div class="small text-muted">QR Collection</div>
+                <div class="fs-5 fw-bold">${data.qr_verified ? "Verified" : "Pending"}</div>
+              </div>
+            </div>
+          </div>
+
+          ${renderStepper(data.status)}
+
+          ${data.rejection_reason ? `<div class="alert alert-danger mt-3 small">Reason: ${escapeHtml(data.rejection_reason)}</div>` : ""}
+
+          <div class="mt-4">
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Timeline</h6>
+            <ul class="list-group list-group-flush small">
+              ${(data.status_history || []).map(h => `
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-start">
+                  <div>
+                    <strong>${escapeHtml(h.status)}</strong> — <span class="text-muted">${escapeHtml(h.note)}</span>
+                  </div>
+                  <span class="text-muted ms-2 text-nowrap">${formatDateTime(h.created_at)}</span>
+                </li>`).join("")}
+            </ul>
+          </div>
+        </div>`;
+    } catch (err) {
+      container.innerHTML = `<div class="alert alert-warning">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById("trackForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = document.getElementById("trackInput").value.trim();
+    if (val) {
+      history.replaceState(null, "", `/track?token=${encodeURIComponent(val)}`);
+      lookupToken(val);
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const initial = document.getElementById("trackInput").value.trim();
+    if (initial) {
+      lookupToken(initial);
+      setInterval(() => {
+        const current = document.getElementById("trackInput").value.trim();
+        if (current) lookupToken(current);
+      }, 8000);
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard — Print Queue{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h3 class="fw-bold mb-0">Student Print Portal</h3>
+      <p class="text-muted small mb-0">Upload PDFs, calculate costs, pay via UPI, and track your live print queue</p>
+    </div>
+    <ul class="nav nav-pills" id="studentTabs" role="tablist">
+      <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabNewOrder" type="button">
+          <i class="bi bi-plus-circle me-1"></i>New Print Order
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabActiveOrders" type="button" id="activeTabBtn">
+          <i class="bi bi-clock-history me-1"></i>Active Queue <span id="activeOrdersCountBadge" class="badge bg-primary ms-1">0</span>
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabOrderHistory" type="button">
+          <i class="bi bi-archive me-1"></i>Order History
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <div class="tab-content">
+    <!-- TAB 1: NEW PRINT ORDER -->
+    <div class="tab-pane fade show active" id="tabNewOrder">
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <!-- Step 1: Select Shop -->
+          <div class="pq-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h5 class="fw-bold mb-0"><span class="badge bg-primary me-2">1</span>Select Printing Shop</h5>
+              <input type="text" id="shopSearchInput" class="form-control form-control-sm" placeholder="Filter by shop name or area..." style="max-width: 240px;" />
+            </div>
+            <div id="studentShopsGrid" class="row g-3">
+              <div class="col-12 text-muted small">Loading available printing shops...</div>
+            </div>
+          </div>
+
+          <!-- Step 2: Upload PDF -->
+          <div class="pq-card p-4 mb-4">
+            <h5 class="fw-bold mb-3"><span class="badge bg-primary me-2">2</span>Upload PDF Document</h5>
+            <div id="pdfDropzone" class="dropzone">
+              <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" class="d-none" />
+              <div class="fs-2 text-primary mb-2"><i class="bi bi-file-earmark-arrow-up"></i></div>
+              <div class="fw-semibold">Click to browse or drag &amp; drop a PDF here</div>
+              <div class="small text-muted mt-1">Max size 25 MB • Page count is detected automatically</div>
+            </div>
+            <div id="uploadedDocCard" class="alert alert-success d-none mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <i class="bi bi-file-earmark-pdf-fill me-2"></i>
+                <strong id="uploadedDocName">file.pdf</strong>
+                <span class="ms-2 badge bg-success" id="uploadedDocPages">0 pages</span>
+                <span class="ms-1 small text-muted" id="uploadedDocSize"></span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-success" id="changePdfBtn">Change PDF</button>
+            </div>
+          </div>
+
+          <!-- Step 3: Print Configuration -->
+          <div class="pq-card p-4">
+            <h5 class="fw-bold mb-3"><span class="badge bg-primary me-2">3</span>Configure Print Preferences</h5>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Color Mode</label>
+                <div class="btn-group w-100" role="group">
+                  <input type="radio" class="btn-check" name="colorMode" id="optBW" value="bw" checked />
+                  <label class="btn btn-outline-dark" for="optBW"><i class="bi bi-circle-half me-1"></i>Black &amp; White</label>
+                  <input type="radio" class="btn-check" name="colorMode" id="optColor" value="color" />
+                  <label class="btn btn-outline-primary" for="optColor"><i class="bi bi-palette-fill me-1"></i>Color</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Print Sides</label>
+                <div class="btn-group w-100" role="group">
+                  <input type="radio" class="btn-check" name="printSide" id="optSingle" value="single" checked />
+                  <label class="btn btn-outline-secondary" for="optSingle">Single-Sided</label>
+                  <input type="radio" class="btn-check" name="printSide" id="optDouble" value="double" />
+                  <label class="btn btn-outline-secondary" for="optDouble">Double-Sided</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-medium small">Paper Size</label>
+                <select id="optPaperSize" class="form-select">
+                  <option value="A4" selected>A4 (Standard)</option>
+                  <option value="A3">A3 (Large)</option>
+                  <option value="Letter">Letter</option>
+                  <option value="Legal">Legal</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-medium small">Number of Copies</label>
+                <input type="number" id="optCopies" class="form-control" value="1" min="1" max="500" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-medium small">Page Range</label>
+                <input type="text" id="optPageRange" class="form-control" value="all" placeholder="all or 1-5, 8" />
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="optBinding" />
+                  <label class="form-check-label small fw-medium" for="optBinding">
+                    Add Spiral Binding (+ shop binding fee per copy)
+                  </label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium small">Special Instructions (Optional)</label>
+                <textarea id="optInstructions" class="form-control" rows="2" placeholder="e.g., Staple top-left, 2 slides per page, thick cover sheet..."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Summary Sidebar -->
+        <div class="col-lg-4">
+          <div class="pq-card p-4 position-sticky" style="top: 84px;">
+            <h5 class="fw-bold mb-3">Order Cost &amp; Queue Summary</h5>
+            <div class="small mb-3">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Selected Shop</span>
+                <strong id="summaryShopName" class="text-end">None selected</strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Shop Est. Wait</span>
+                <span id="summaryShopWait">—</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Document</span>
+                <span id="summaryDocName" class="text-end text-truncate" style="max-width: 170px;">No PDF uploaded</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Pages Selected × Copies</span>
+                <span id="summaryPagesCopies">—</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Unit Rate / Page</span>
+                <span id="summaryUnitRate">₹0.00</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Print Subtotal</span>
+                <span id="summarySubtotal">₹0.00</span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted">Binding Fee</span>
+                <span id="summaryBinding">₹0.00</span>
+              </div>
+              <div class="d-flex justify-content-between pt-3 fs-5 fw-bold">
+                <span>Total Amount</span>
+                <span class="text-primary" id="summaryTotal">₹0.00</span>
+              </div>
+            </div>
+
+            <div id="orderFormError" class="alert alert-danger small d-none"></div>
+
+            <button type="button" id="placeOrderBtn" class="btn btn-primary w-100 py-2 fw-semibold" disabled>
+              <i class="bi bi-check2-circle me-1"></i>Place Print Order
+            </button>
+            <p class="small text-muted text-center mt-2 mb-0">
+              You'll receive a digital token &amp; UPI QR immediately after placing the order.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ACTIVE QUEUE -->
+    <div class="tab-pane fade" id="tabActiveOrders">
+      <div id="activeOrdersList" class="row g-3">
+        <div class="col-12 text-center py-4 text-muted">Loading active orders...</div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ORDER HISTORY -->
+    <div class="tab-pane fade" id="tabOrderHistory">
+      <div class="pq-card p-3">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th>Token</th>
+                <th>Document</th>
+                <th>Shop</th>
+                <th>Specs</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Placed</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyOrdersBody" class="small">
+              <tr><td colspan="9" class="text-center py-4 text-muted">Loading history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UPI Payment Modal -->
+<div class="modal fade" id="upiPayModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-qr-code-scan text-primary me-2"></i>UPI Payment — <span id="upiModalToken"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="text-center mb-3">
+          <div class="small text-muted" id="upiModalShopName"></div>
+          <div class="fs-3 fw-bold text-primary my-1" id="upiModalAmount">₹0.00</div>
+          <div class="small">UPI ID: <code id="upiModalUpiId"></code></div>
+        </div>
+        <div class="qr-ticket-box mb-3">
+          <img id="upiModalQrImg" src="" alt="UPI QR Code" class="img-fluid rounded" style="max-width: 210px;" />
+          <div class="small text-muted mt-2">Scan with GPay, PhonePe, Paytm, or BHIM</div>
+          <a id="upiDeepLinkBtn" href="#" class="btn btn-sm btn-outline-primary mt-2">
+            <i class="bi bi-phone me-1"></i>Open UPI App
+          </a>
+        </div>
+
+        <form id="submitUtrForm" class="mb-3">
+          <label class="form-label small fw-semibold">Already paid? Enter UPI Reference / UTR Number</label>
+          <div class="input-group">
+            <input type="text" id="utrInput" class="form-control" placeholder="e.g. 432198765432" minlength="4" required />
+            <button class="btn btn-dark" type="submit">Submit UTR</button>
+          </div>
+        </form>
+
+        <div class="border-top pt-3 text-center">
+          <div class="small text-muted mb-2">Testing locally without a live bank app?</div>
+          <button type="button" id="simulateUpiBtn" class="btn btn-success w-100 fw-semibold">
+            <i class="bi bi-lightning-fill me-1"></i>Simulate Instant UPI Payment (Demo)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pickup QR Modal -->
+<div class="modal fade" id="pickupQrModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-ticket-perforated-fill text-success me-2"></i>QR Pickup Pass</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <div class="token-pill fs-5 mb-2" id="qrPassToken">CPX-001</div>
+        <p class="small text-muted mb-3">Show this QR code to the shopkeeper when collecting your printout.</p>
+        <div class="qr-ticket-box mb-3">
+          <img id="qrPassImg" src="" alt="Pickup QR" class="img-fluid" style="max-width: 220px;" />
+          <div class="mt-3">
+            <span class="small text-muted d-block">Backup Verification Code</span>
+            <span class="fs-4 fw-bold font-monospace letter-spacing-1" id="qrPassCode">ABC123</span>
+          </div>
+        </div>
+        <div id="qrPassStatusNote" class="small text-muted"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/student.js"></script>
+{% endblock %}
