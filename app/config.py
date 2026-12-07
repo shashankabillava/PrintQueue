@@ -16,12 +16,16 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'print_queue.db').as_posix()}"
 
-    STORAGE_BACKEND: str = "local"  # "local" or "firebase"
+    STORAGE_BACKEND: str = "local"  # "local", "firebase", or "supabase"
     LOCAL_UPLOAD_DIR: str = str(BASE_DIR / "storage" / "uploads")
     MAX_UPLOAD_MB: int = 25
 
     FIREBASE_CREDENTIALS_PATH: str = ""
     FIREBASE_STORAGE_BUCKET: str = ""
+
+    SUPABASE_URL: str = ""
+    SUPABASE_KEY: str = ""
+    SUPABASE_BUCKET: str = ""
 
     SEED_DEMO_DATA: bool = True
 

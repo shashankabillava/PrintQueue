@@ -1,6 +1,9 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
+from urllib.parse import quote
 import uuid
+
+import httpx
 
 from app.config import settings
 
@@ -93,9 +96,70 @@ class FirebaseStorageBackend(StorageBackend):
             blob.delete()
 
 
+class SupabaseStorageBackend(StorageBackend):
+    """Production Supabase Storage backend using the Storage REST API."""
+
+    def __init__(self, supabase_url: str, supabase_key: str, bucket_name: str) -> None:
+        self.base_url = supabase_url.rstrip("/")
+        self.bucket_name = bucket_name.strip()
+        self._headers = {
+            "apikey": supabase_key.strip(),
+            "Authorization": f"Bearer {supabase_key.strip()}",
+        }
+
+    def _object_url(self, storage_key: str, authenticated: bool = False) -> str:
+        encoded_bucket = quote(self.bucket_name, safe="")
+        encoded_key = quote(storage_key.lstrip("/"), safe="/")
+        prefix = "object/authenticated" if authenticated else "object"
+        return f"{self.base_url}/storage/v1/{prefix}/{encoded_bucket}/{encoded_key}"
+
+    def save_bytes(self, data: bytes, original_filename: str) -> str:
+        key = f"documents/{uuid.uuid4().hex}.pdf"
+        headers = {
+            **self._headers,
+            "Content-Type": "application/pdf",
+            "x-upsert": "true",
+        }
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(self._object_url(key), headers=headers, content=data)
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Supabase Storage upload failed ({response.status_code}): {response.text}"
+            )
+        return key
+
+    def read_bytes(self, storage_key: str) -> bytes:
+        with httpx.Client(timeout=60.0) as client:
+            response = client.get(
+                self._object_url(storage_key, authenticated=True),
+                headers=self._headers,
+            )
+        if response.status_code == 404 or (
+            response.status_code == 400 and "not found" in response.text.lower()
+        ):
+            raise FileNotFoundError(f"Supabase object not found: {storage_key}")
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Supabase Storage download failed ({response.status_code}): {response.text}"
+            )
+        return response.content
+
+    def delete(self, storage_key: str) -> None:
+        with httpx.Client(timeout=30.0) as client:
+            response = client.delete(self._object_url(storage_key), headers=self._headers)
+        if response.status_code in (200, 204, 404):
+            return
+        if response.status_code == 400 and "not found" in response.text.lower():
+            return
+        raise RuntimeError(
+            f"Supabase Storage delete failed ({response.status_code}): {response.text}"
+        )
+
+
 def get_storage_backend() -> StorageBackend:
     """Return configured storage backend instance."""
-    if settings.STORAGE_BACKEND.lower() == "firebase":
+    backend = settings.STORAGE_BACKEND.strip().lower()
+    if backend == "firebase":
         if not settings.FIREBASE_CREDENTIALS_PATH or not settings.FIREBASE_STORAGE_BUCKET:
             raise RuntimeError(
                 "FIREBASE_CREDENTIALS_PATH and FIREBASE_STORAGE_BUCKET must be configured "
@@ -104,5 +168,16 @@ def get_storage_backend() -> StorageBackend:
         return FirebaseStorageBackend(
             credentials_path=settings.FIREBASE_CREDENTIALS_PATH,
             bucket_name=settings.FIREBASE_STORAGE_BUCKET,
+        )
+    if backend == "supabase":
+        if not settings.SUPABASE_URL or not settings.SUPABASE_KEY or not settings.SUPABASE_BUCKET:
+            raise RuntimeError(
+                "SUPABASE_URL, SUPABASE_KEY, and SUPABASE_BUCKET must be configured "
+                "for Supabase Storage."
+            )
+        return SupabaseStorageBackend(
+            supabase_url=settings.SUPABASE_URL,
+            supabase_key=settings.SUPABASE_KEY,
+            bucket_name=settings.SUPABASE_BUCKET,
         )
     return LocalStorageBackend(settings.LOCAL_UPLOAD_DIR)

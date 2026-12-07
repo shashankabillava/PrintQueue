@@ -27,8 +27,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
+    monkeypatch.setattr(settings, "STORAGE_BACKEND", "local")
     monkeypatch.setattr(settings, "LOCAL_UPLOAD_DIR", str(upload_dir))
     monkeypatch.setattr(settings, "SEED_DEMO_DATA", False)
+    monkeypatch.setattr("app.main.init_db", lambda: None)
 
     engine = create_engine(f"sqlite:///{db_file.as_posix()}", connect_args={"check_same_thread": False})
 
@@ -395,3 +397,53 @@ def test_end_to_end_booking_independent_queues_upi_and_qr(client: TestClient):
     )
     assert cancel_res.status_code == 200
     assert cancel_res.json()["status"] == "Cancelled"
+
+
+def test_supabase_storage_backend_roundtrip(monkeypatch: pytest.MonkeyPatch):
+    import httpx
+    from app.storage import SupabaseStorageBackend, get_storage_backend
+
+    stored: dict[str, bytes] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("apikey") == "sb_secret_test"
+        assert request.headers.get("Authorization") == "Bearer sb_secret_test"
+        path = request.url.path
+        if request.method == "POST" and "/storage/v1/object/test-bucket/" in path:
+            key = path.split("/storage/v1/object/test-bucket/", 1)[1]
+            stored[key] = request.content
+            return httpx.Response(200, json={"Key": f"test-bucket/{key}"})
+        if request.method == "GET" and "/storage/v1/object/authenticated/test-bucket/" in path:
+            key = path.split("/storage/v1/object/authenticated/test-bucket/", 1)[1]
+            if key not in stored:
+                return httpx.Response(404, json={"error": "not_found"})
+            return httpx.Response(200, content=stored[key])
+        if request.method == "DELETE" and "/storage/v1/object/test-bucket/" in path:
+            key = path.split("/storage/v1/object/test-bucket/", 1)[1]
+            stored.pop(key, None)
+            return httpx.Response(200, json={"message": "Deleted"})
+        return httpx.Response(400, json={"error": "unexpected"})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+
+    def mock_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", mock_client)
+    monkeypatch.setattr(settings, "STORAGE_BACKEND", "supabase")
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "SUPABASE_KEY", "sb_secret_test")
+    monkeypatch.setattr(settings, "SUPABASE_BUCKET", "test-bucket")
+
+    backend = get_storage_backend()
+    assert isinstance(backend, SupabaseStorageBackend)
+
+    key = backend.save_bytes(b"%PDF-1.4 sample", "sample.pdf")
+    assert key.startswith("documents/") and key.endswith(".pdf")
+    assert backend.read_bytes(key) == b"%PDF-1.4 sample"
+
+    backend.delete(key)
+    with pytest.raises(FileNotFoundError):
+        backend.read_bytes(key)
